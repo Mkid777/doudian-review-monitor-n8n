@@ -1,0 +1,97 @@
+{
+  "name": "晨检复核 · 合成双表",
+  "active": false,
+  "nodes": [
+    {
+      "id": "step-0",
+      "name": "手动演示",
+      "position": [
+        0,
+        0
+      ],
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {}
+    },
+    {
+      "id": "step-1",
+      "name": "合成双表",
+      "position": [
+        260,
+        0
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json: {\n  \"minute\": 20000,\n  \"reviews\": {\n    \"batch\": \"batch-spring\",\n    \"complete\": true,\n    \"exported\": 19970,\n    \"count\": 5,\n    \"rows\": [\n      {\n        \"ref\": \"case-a\",\n        \"item\": \"item-mint\",\n        \"at\": 19000,\n        \"issue\": \"其他\",\n        \"stars\": 5,\n        \"answered\": true,\n        \"text\": \"外盒完好\",\n        \"follow\": \"补充：有刺痛感\"\n      },\n      {\n        \"ref\": \"case-b\",\n        \"item\": \"item-rose\",\n        \"at\": 19001,\n        \"issue\": \"包装\",\n        \"stars\": 2,\n        \"answered\": false,\n        \"text\": \"外盒挤压\",\n        \"follow\": \"\"\n      },\n      {\n        \"ref\": \"case-c\",\n        \"item\": \"item-mint\",\n        \"at\": 19002,\n        \"issue\": \"其他\",\n        \"stars\": 4,\n        \"answered\": true,\n        \"text\": \"颜色说不清\",\n        \"follow\": \"\"\n      },\n      {\n        \"ref\": \"case-d\",\n        \"item\": \"item-mint\",\n        \"at\": 19003,\n        \"issue\": \"其他\",\n        \"stars\": 5,\n        \"answered\": true,\n        \"text\": \"泵头顺畅\",\n        \"follow\": \"\"\n      },\n      {\n        \"ref\": \"case-e\",\n        \"item\": \"item-rose\",\n        \"at\": 8000,\n        \"issue\": \"其他\",\n        \"stars\": 1,\n        \"answered\": false,\n        \"text\": \"旧记录\",\n        \"follow\": \"\"\n      }\n    ]\n  },\n  \"returns\": {\n    \"batch\": \"batch-spring\",\n    \"complete\": true,\n    \"exported\": 19990,\n    \"count\": 3,\n    \"rows\": [\n      {\n        \"ref\": \"case-f\",\n        \"item\": \"item-rose\",\n        \"at\": 19300,\n        \"issue\": \"包装\",\n        \"status\": \"待办\"\n      },\n      {\n        \"ref\": \"case-g\",\n        \"item\": \"item-mint\",\n        \"at\": 19200,\n        \"issue\": \"其他\",\n        \"status\": \"争议\"\n      },\n      {\n        \"ref\": \"case-h\",\n        \"item\": \"item-mint\",\n        \"at\": 19100,\n        \"issue\": \"其他\",\n        \"status\": \"冲突\"\n      }\n    ]\n  }\n}\n}];"
+      }
+    },
+    {
+      "id": "step-2",
+      "name": "校验并分级",
+      "position": [
+        520,
+        0
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Pure function shared with the manual workflow. No clock, file or network access.\nfunction inspect(batch) {\n  const reject = why => { throw new Error('拒报：' + why); };\n  const now = batch?.minute;\n  if (!Number.isSafeInteger(now)) reject('缺少模拟时钟');\n  const { reviews, returns } = batch;\n  const seen = new Set();\n  const rows = [];\n  for (const [kind, sheet] of [['评价', reviews], ['售后', returns]]) {\n    if (!sheet || !Array.isArray(sheet.rows) || sheet.complete !== true || sheet.count !== sheet.rows.length) reject(kind + '表不完整');\n    if (typeof sheet.batch !== 'string' || !/^batch-[a-z]+$/.test(sheet.batch) || sheet.batch !== reviews.batch)\n      reject('批次不一致');\n    const age = now - sheet.exported;\n    if (!Number.isSafeInteger(sheet.exported) || age < 0 || age > 60)\n      reject(kind + '表时间异常');\n    for (const r of sheet.rows) {\n      if (!r || typeof r.ref !== 'string' || typeof r.item !== 'string' ||\n          !/^case-[a-z]+$/.test(r.ref) || !/^item-[a-z]+$/.test(r.item) ||\n          seen.has(r.ref) || !Number.isSafeInteger(r.at) || r.at > sheet.exported ||\n          !['包装','泵头','其他'].includes(r.issue)) reject('无效或重复记录');\n      seen.add(r.ref);\n      if (kind === '评价') {\n        if (![1,2,3,4,5].includes(r.stars) || typeof r.answered !== 'boolean' ||\n            typeof r.text !== 'string' || typeof r.follow !== 'string') reject('评价字段缺失');\n      } else if (!['争议','待办','已处理','冲突'].includes(r.status)) reject('售后状态异常');\n      if (now - r.at < 7 * 24 * 60) rows.push({ ...r, kind });\n    }\n  }\n  const flags = { P1: [], P2: [], P3: [] };\n  const groups = new Map();\n  for (const row of rows) {\n    const { kind, item, ref, issue } = row;\n    const reasons = [];\n    if (kind === '评价') {\n      if ([row.text, row.follow].some(t => /刺痛|红肿|灼热/.test(t))) reasons.push('安全线索');\n      if (row.stars <= 2 && !row.answered) reasons.push('未回低星');\n      if (/待核实|说不清/.test(row.text + row.follow)) reasons.push('描述不清');\n    } else if (row.status !== '已处理') reasons.push(row.status);\n    if (reasons.length) {\n      const priority = ['争议','安全线索'].includes(reasons[0]) ? 'P1' : 'P2';\n      flags[priority].push({ ref, item, reasons });\n    }\n    if (issue !== '其他') {\n      const key = item + ':' + issue;\n      groups.set(key, (groups.get(key) || 0) + 1);\n    }\n  }\n  for (const [topic, signals] of groups) {\n    if (signals >= 2) flags.P3.push({ topic, signals });\n  }\n  return { records: rows.length, ...flags, next: '人工回平台复核，不自动处置' };\n}\n\nreturn [{json: inspect($input.first().json)}];"
+      }
+    },
+    {
+      "id": "step-3",
+      "name": "复核清单",
+      "position": [
+        780,
+        0
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r = $input.first().json;\nreturn [{json: {近七天记录:r.records, 优先复核:r.P1, 待跟进:r.P2, 重复线索:r.P3, 操作:r.next}}];"
+      }
+    }
+  ],
+  "connections": {
+    "手动演示": {
+      "main": [
+        [
+          {
+            "node": "合成双表",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "合成双表": {
+      "main": [
+        [
+          {
+            "node": "校验并分级",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "校验并分级": {
+      "main": [
+        [
+          {
+            "node": "复核清单",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

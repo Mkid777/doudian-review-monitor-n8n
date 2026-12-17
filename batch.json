@@ -1,0 +1,90 @@
+{
+  "minute": 20000,
+  "reviews": {
+    "batch": "batch-spring",
+    "complete": true,
+    "exported": 19970,
+    "count": 5,
+    "rows": [
+      {
+        "ref": "case-a",
+        "item": "item-mint",
+        "at": 19000,
+        "issue": "其他",
+        "stars": 5,
+        "answered": true,
+        "text": "外盒完好",
+        "follow": "补充：有刺痛感"
+      },
+      {
+        "ref": "case-b",
+        "item": "item-rose",
+        "at": 19001,
+        "issue": "包装",
+        "stars": 2,
+        "answered": false,
+        "text": "外盒挤压",
+        "follow": ""
+      },
+      {
+        "ref": "case-c",
+        "item": "item-mint",
+        "at": 19002,
+        "issue": "其他",
+        "stars": 4,
+        "answered": true,
+        "text": "颜色说不清",
+        "follow": ""
+      },
+      {
+        "ref": "case-d",
+        "item": "item-mint",
+        "at": 19003,
+        "issue": "其他",
+        "stars": 5,
+        "answered": true,
+        "text": "泵头顺畅",
+        "follow": ""
+      },
+      {
+        "ref": "case-e",
+        "item": "item-rose",
+        "at": 8000,
+        "issue": "其他",
+        "stars": 1,
+        "answered": false,
+        "text": "旧记录",
+        "follow": ""
+      }
+    ]
+  },
+  "returns": {
+    "batch": "batch-spring",
+    "complete": true,
+    "exported": 19990,
+    "count": 3,
+    "rows": [
+      {
+        "ref": "case-f",
+        "item": "item-rose",
+        "at": 19300,
+        "issue": "包装",
+        "status": "待办"
+      },
+      {
+        "ref": "case-g",
+        "item": "item-mint",
+        "at": 19200,
+        "issue": "其他",
+        "status": "争议"
+      },
+      {
+        "ref": "case-h",
+        "item": "item-mint",
+        "at": 19100,
+        "issue": "其他",
+        "status": "冲突"
+      }
+    ]
+  }
+}
